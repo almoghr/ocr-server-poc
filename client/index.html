@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OCR Receipt Validator POC</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            max-width: 400px;
+            width: 100%;
+        }
+        h2 {
+            text-align: center;
+            color: #333;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #666;
+            font-weight: bold;
+        }
+        input[type="file"], input[type="number"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            display: none;
+            text-align: center;
+            font-weight: bold;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        #loader {
+            display: none;
+            text-align: center;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Receipt OCR Validator</h2>
+    <form id="ocrForm">
+        <div class="form-group">
+            <label for="receiptImage">Upload Receipt (Image or PDF)</label>
+            <input type="file" id="receiptImage" accept="image/*,application/pdf" required>
+        </div>
+        <div class="form-group">
+            <label for="expectedTotal">Expected Total Value</label>
+            <input type="number" step="0.01" id="expectedTotal" placeholder="e.g. 150.50" required>
+        </div>
+        <button type="submit" id="submitBtn">Validate Receipt</button>
+    </form>
+    
+    <div id="loader">Scanning receipt... Please wait.</div>
+    <div id="resultBox" class="result"></div>
+</div>
+
+<script>
+    document.getElementById('ocrForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const imageFile = document.getElementById('receiptImage').files[0];
+        const expectedTotal = document.getElementById('expectedTotal').value;
+        const submitBtn = document.getElementById('submitBtn');
+        const loader = document.getElementById('loader');
+        const resultBox = document.getElementById('resultBox');
+        
+        if (!imageFile || !expectedTotal) return;
+
+        // Reset UI
+        submitBtn.disabled = true;
+        loader.style.display = 'block';
+        resultBox.style.display = 'none';
+        resultBox.className = 'result';
+
+        const formData = new FormData();
+        formData.append('image', imageFile);
+        formData.append('expectedTotal', expectedTotal);
+
+        try {
+            // Pointing to our local NestJS server
+            const response = await fetch('http://localhost:3000/ocr/validate', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+
+            resultBox.style.display = 'block';
+            if (data.match) {
+                resultBox.classList.add('success');
+                resultBox.innerText = '✅ Match! The total on the receipt matches your input.';
+            } else {
+                resultBox.classList.add('error');
+                resultBox.innerText = `❌ No match. ${data.message || 'Error parsing value.'}`;
+                document.getElementById('expectedTotal').focus();
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            resultBox.style.display = 'block';
+            resultBox.classList.add('error');
+            resultBox.innerText = '⚠️ Server error. Is the NestJS server running?';
+        } finally {
+            submitBtn.disabled = false;
+            loader.style.display = 'none';
+        }
+    });
+</script>
+
+</body>
+</html>
